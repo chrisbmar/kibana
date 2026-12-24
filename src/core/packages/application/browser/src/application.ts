@@ -188,6 +188,8 @@ export interface App<
    * Optional mount point used when the app is mounted in the secondary panel.
    */
   secondary?: {
+    /** Return false for app-relative paths that must open in the primary view. */
+    supportsPath?: (path: string) => boolean;
     mount: AppSecondaryMount<HistoryLocationState, TChrome, TRendering>;
   };
 

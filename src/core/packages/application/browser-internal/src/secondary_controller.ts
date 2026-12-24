@@ -121,7 +121,12 @@ export function createSecondaryController({
     if (!appId) {
       return null;
     }
-    return availableApps.get(appId)?.secondary?.mount ? appId : null;
+    const app = availableApps.get(appId);
+    if (!app?.secondary) {
+      return null;
+    }
+    const path = getRelativeAppPath(location, app.appRoute || `/app/${appId}`);
+    return app.secondary.supportsPath?.(path) === false ? null : appId;
   };
 
   const recordPrimaryLocation = (location?: Location<unknown>) => {
@@ -254,7 +259,7 @@ export function createSecondaryController({
     const targetMode: SecondaryViewMode =
       options?.mode ?? (saved?.appId === appId ? saved.mode : 'sideBySide');
 
-    if (targetMode === 'full') {
+    if (targetMode === 'full' || app.secondary.supportsPath?.(initialPath) === false) {
       close();
       void navigateToApp(appId, { path: initialPath });
       return;
@@ -285,7 +290,22 @@ export function createSecondaryController({
         isOpen: true,
         mode: 'sideBySide',
       });
-    const unlisten = memoryHistory.listen(saveRoute);
+    // React Router links can push directly to the panel history without going through navigateToApp.
+    const { supportsPath } = app.secondary;
+    const unblock = supportsPath
+      ? memoryHistory.block((location, action) => {
+          const path = getRelativeAppPath(location, appRoute);
+          if (!supportsPath(path)) {
+            void navigateToApp(appId, {
+              path,
+              state: location.state,
+              replace: action === 'REPLACE',
+            });
+            return false;
+          }
+        })
+      : undefined;
+    const stopSaving = memoryHistory.listen(saveRoute);
     saveRoute();
 
     session$.next({
@@ -294,7 +314,10 @@ export function createSecondaryController({
       mount: app.secondary.mount,
       memoryHistory,
       scopedHistory,
-      unlisten,
+      unlisten: () => {
+        unblock?.();
+        stopSaving();
+      },
     });
   };
 
@@ -317,10 +340,11 @@ export function createSecondaryController({
       await promote();
       return true;
     }
-    const targetUrl = appendAppPath(
-      active.appRoute,
-      resolveTargetPath(appId, path, deepLinkId) ?? ''
-    );
+    const targetPath = resolveTargetPath(appId, path, deepLinkId) ?? '';
+    if (availableApps.get(appId)?.secondary?.supportsPath?.(targetPath) === false) {
+      return false;
+    }
+    const targetUrl = appendAppPath(active.appRoute, targetPath);
     if (replace) {
       active.memoryHistory.replace(targetUrl, state);
     } else {

@@ -11,8 +11,16 @@ import { EuiProvider } from '@elastic/eui';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from '@kbn/shared-ux-router';
 
+const mockClosePanel = jest.fn();
+const mockNavigateToUrl = jest.fn();
+
 jest.mock('../../../hooks/use_kibana', () => ({
-  useKibana: () => ({ services: { analytics: { reportEvent: jest.fn() } } }),
+  useKibana: () => ({
+    services: {
+      analytics: { reportEvent: jest.fn() },
+      application: { secondary: { close: mockClosePanel }, navigateToUrl: mockNavigateToUrl },
+    },
+  }),
 }));
 
 jest.mock('../../../hooks/use_context_app_link', () => ({
@@ -101,6 +109,10 @@ const renderSidebar = (path: string) => {
 };
 
 describe('UnifiedSidebar', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it.each(['', '?sidebarCollapsed=true'])(
     'opens on demand and closes from the header (%s)',
     async (search) => {
@@ -128,6 +140,8 @@ describe('UnifiedSidebar', () => {
       expect(screen.queryByRole('dialog', { name: 'Conversations' })).not.toBeInTheDocument()
     );
     expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(mockClosePanel).not.toHaveBeenCalled();
+    expect(mockNavigateToUrl).not.toHaveBeenCalled();
   });
 
   describe('conversation sidebar', () => {
@@ -138,6 +152,18 @@ describe('UnifiedSidebar', () => {
         'href',
         '/app/context_engine'
       );
+    });
+
+    it.each(['Agents', 'Context'])('opens %s full-screen on a regular click', (name) => {
+      renderSidebar('/agents/my-agent/conversations/new');
+      const link = screen.getByRole<HTMLAnchorElement>('link', { name });
+      fireEvent.click(link, { metaKey: true });
+      expect(mockClosePanel).not.toHaveBeenCalled();
+      expect(mockNavigateToUrl).not.toHaveBeenCalled();
+
+      fireEvent.click(link);
+      expect(mockClosePanel).toHaveBeenCalledTimes(1);
+      expect(mockNavigateToUrl).toHaveBeenCalledWith(link.href);
     });
 
     it('renders for conversation route', () => {

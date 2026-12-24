@@ -1390,6 +1390,77 @@ describe('two-panel secondary app (POC)', () => {
     service?.stop();
   });
 
+  it('keeps unsupported paths out of the panel for links, deep links and explicit opens', async () => {
+    const http = httpServiceMock.createSetupContract({ basePath: '/s/myspace' });
+    const history = createHistoryMemory({ initialEntries: ['/app/discover'] });
+    const mountPanel = jest.fn<() => void, [AppSecondaryMountParameters]>(() => () => {});
+    service = new ApplicationService();
+    const setup = service.setup({
+      http,
+      analytics: analyticsServiceMock.createAnalyticsServiceSetup(),
+      history,
+      redirectTo: jest.fn(),
+    });
+    setup.register(Symbol(), createApp({ id: 'discover' }));
+    setup.register(
+      Symbol(),
+      createApp({
+        id: 'assistant',
+        appRoute: '/app/arc',
+        deepLinks: [{ id: 'settings', path: '/settings', title: 'Settings' }],
+        secondary: { mount: mountPanel, supportsPath: (path) => path.startsWith('/chat/') },
+      })
+    );
+    service.setSecondaryHostServices({ chrome: {}, rendering: {} });
+    const started = await service.start({
+      http,
+      overlays: overlayServiceMock.createStartContract(),
+      theme: themeServiceMock.createStartContract(),
+      customBranding: customBrandingServiceMock.createStartContract(),
+      analytics: analyticsServiceMock.createAnalyticsServiceStart(),
+    });
+    const { secondary, navigateToApp } = started;
+    const panel = started.getSecondaryComponent?.();
+    if (!secondary || !panel) {
+      throw new Error('Expected a secondary panel');
+    }
+    secondary.open('assistant', { path: '/chat/1' });
+    const wrapper = mount(panel);
+    const panelHistory = mountPanel.mock.calls[0][0].history;
+    await navigateToApp('assistant', { path: '/chat/2' });
+    expect(panelHistory.location.pathname).toBe('/chat/2');
+    expect(history.location.pathname).toBe('/app/discover');
+
+    await act(async () => {
+      panelHistory.push('/settings/new?tab=one#form');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(panelHistory.location.pathname).toBe('/chat/2');
+    expect(history.location).toMatchObject({
+      pathname: '/app/arc/settings/new',
+      search: '?tab=one',
+      hash: '#form',
+    });
+    expect(secondary.isOpen()).toBe(false);
+    expect(secondary.canDock()).toBe(false);
+    await secondary.dock();
+    expect(history.location.pathname).toBe('/app/arc/settings/new');
+    wrapper.unmount();
+
+    await navigateToApp('discover');
+    secondary.open('assistant');
+    expect(secondary.isOpen()).toBe(true);
+    await navigateToApp('assistant', { deepLinkId: 'settings' });
+    expect(secondary.isOpen()).toBe(false);
+    expect(history.location.pathname).toBe('/app/arc/settings');
+
+    await navigateToApp('discover');
+    secondary.open('assistant', { path: '/settings/edit', mode: 'sideBySide' });
+    expect(secondary.isOpen()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(history.location.pathname).toBe('/app/arc/settings/edit');
+  });
+
   it('preserves the conversation when promoting and docking an app with a custom route', async () => {
     const http = httpServiceMock.createSetupContract({ basePath: '/s/myspace' });
     const history = createHistoryMemory({ initialEntries: ['/app/discover'] });

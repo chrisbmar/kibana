@@ -18,7 +18,7 @@ import type { SidebarNavItem } from '../../../../route_config';
 interface SidebarNavListProps {
   items: SidebarNavItem[];
   isActive: (path: string) => boolean;
-  onItemClick?: () => void;
+  onItemClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }
 
 export const SidebarNavList: React.FC<SidebarNavListProps> = ({ items, isActive, onItemClick }) => {

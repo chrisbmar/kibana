@@ -60,6 +60,16 @@ export const buildAgentBuilderDeepLinks = (experimentalFeaturesEnabled: boolean)
     (link) => !link.isExperimental || experimentalFeaturesEnabled
   ).map(({ isExperimental: _isExperimental, ...deepLink }) => deepLink);
 
+// Root and legacy conversation links resolve to a chat after the app mounts.
+export const isChatPath = (path: string): boolean => {
+  const [pathname] = path.split(/[?#]/, 1);
+  return (
+    pathname === '' ||
+    pathname === '/' ||
+    /^\/?(?:agents\/[^/]+\/)?conversations\/[^/]+\/?$/.test(pathname)
+  );
+};
+
 export const registerApp = ({
   core,
   getServices,
@@ -96,6 +106,7 @@ export const registerApp = ({
       });
     },
     secondary: {
+      supportsPath: isChatPath,
       async mount({ element, history, chrome, rendering }) {
         const params = new URLSearchParams(history.location.search);
         if (!params.has('sidebarCollapsed')) {

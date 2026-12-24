@@ -31,6 +31,7 @@ import {
   AGENT_BUILDER_EVENT_TYPES,
   AGENT_BUILDER_UI_EBT,
 } from '@kbn/agent-builder-common';
+import { getLinkClickProps } from '@kbn/shared-ux-utility';
 import { getEbtProps } from '@kbn/ebt-click';
 import { appPaths } from '../../../../../utils/app_paths';
 import {
@@ -113,7 +114,7 @@ export const ConversationSidebarView: React.FC = () => {
   const conversationId = getConversationIdFromPath(pathname);
   const { euiTheme } = useEuiTheme();
   const {
-    services: { analytics },
+    services: { analytics, application },
   } = useKibana();
   const { navigateToAgentBuilderUrl } = useNavigation();
   const validateAgentId = useValidateAgentId();
@@ -218,6 +219,14 @@ export const ConversationSidebarView: React.FC = () => {
 
   const isActive = (path: string) => pathname === path;
 
+  const { onClick: openFullScreen } = getLinkClickProps<HTMLAnchorElement>({
+    onClick: ({ currentTarget }) => {
+      const { href } = currentTarget;
+      application.secondary?.close();
+      void application.navigateToUrl(href);
+    },
+  });
+
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
 
   useEffect(() => {
@@ -286,7 +295,11 @@ export const ConversationSidebarView: React.FC = () => {
                 className="eui-fullHeight"
               >
                 <EuiFlexItem grow={false}>
-                  <SidebarNavList items={navItems} isActive={isActive} />
+                  <SidebarNavList
+                    items={navItems}
+                    isActive={isActive}
+                    onItemClick={openFullScreen}
+                  />
                 </EuiFlexItem>
 
                 <EuiFlexItem grow={false}>
