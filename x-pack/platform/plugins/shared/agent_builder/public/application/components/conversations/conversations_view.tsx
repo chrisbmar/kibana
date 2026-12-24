@@ -8,6 +8,7 @@
 import { useEuiTheme } from '@elastic/eui';
 import { css } from '@emotion/react';
 import React from 'react';
+import { UnifiedSidebar } from '../layout/unified_sidebar/unified_sidebar';
 import { Conversation } from './conversation';
 import { ConversationAppHeader } from './conversation_header/conversation_app_header';
 import { RoutedConversationsProvider } from '../../context/conversation/routed_conversations_provider';
@@ -37,7 +38,25 @@ export const AgentBuilderConversationsView: React.FC<{}> = () => {
   return (
     <RoutedConversationsProvider>
       <div css={containerStyles} data-test-subj="agentBuilderPageConversations">
-        <ConversationAppHeader />
+        <div
+          css={css`
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            background-color: ${euiTheme.colors.backgroundBasePlain};
+            border-block-end: ${euiTheme.border.thin};
+          `}
+        >
+          <div
+            css={css`
+              display: flex;
+              align-items: center;
+              padding-inline-start: ${euiTheme.size.s};
+            `}
+          >
+            <UnifiedSidebar />
+          </div>
+          <ConversationAppHeader />
+        </div>
         <div css={contentStyles} {...fileDropScopeProps}>
           <Conversation />
         </div>

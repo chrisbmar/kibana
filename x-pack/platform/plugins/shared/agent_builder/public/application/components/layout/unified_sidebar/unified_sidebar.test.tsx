@@ -8,11 +8,11 @@
 import '@testing-library/jest-dom';
 import React from 'react';
 import { EuiProvider } from '@elastic/eui';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from '@kbn/shared-ux-router';
 
 jest.mock('../../../hooks/use_kibana', () => ({
-  useKibana: () => ({ services: {} }),
+  useKibana: () => ({ services: { analytics: { reportEvent: jest.fn() } } }),
 }));
 
 jest.mock('../../../hooks/use_context_app_link', () => ({
@@ -55,8 +55,8 @@ jest.mock('../../../hooks/use_route_access_config', () => ({
   }),
 }));
 
-jest.mock('./shared/sidebar_header', () => ({
-  SidebarHeader: () => null,
+jest.mock('./shared/agent_selector', () => ({
+  AgentSelector: () => null,
 }));
 
 jest.mock('react-use/lib/useLocalStorage', () => ({
@@ -84,16 +84,52 @@ jest.mock('../../../hooks/use_conversation_list_mutations', () => ({
 
 import { UnifiedSidebar } from './unified_sidebar';
 
-const renderSidebar = (path: string) =>
+const renderButton = (path: string) =>
   render(
     <EuiProvider>
       <MemoryRouter initialEntries={[path]}>
-        <UnifiedSidebar isCondensed={false} onToggleCondensed={jest.fn()} />
+        <UnifiedSidebar />
       </MemoryRouter>
     </EuiProvider>
   );
 
+const getButton = () => screen.getByRole('button', { name: 'Conversations' });
+
+const renderSidebar = (path: string) => {
+  renderButton(path);
+  fireEvent.click(getButton());
+};
+
 describe('UnifiedSidebar', () => {
+  it.each(['', '?sidebarCollapsed=true'])(
+    'opens on demand and closes from the header (%s)',
+    async (search) => {
+      renderButton(`/agents/my-agent/conversations/new${search}`);
+      const button = getButton();
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Close conversations' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Conversations' })).not.toBeInTheDocument()
+      );
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+    }
+  );
+
+  it('toggles with the keyboard and closes on chat navigation', async () => {
+    renderButton('/agents/my-agent/conversations/abc-123');
+    const button = getButton();
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true, metaKey: true });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('agentBuilderSidebarConversation-new'));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Conversations' })).not.toBeInTheDocument()
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
   describe('conversation sidebar', () => {
     it('links to Agents and Context from a new chat', () => {
       renderSidebar('/agents/my-agent/conversations/new');

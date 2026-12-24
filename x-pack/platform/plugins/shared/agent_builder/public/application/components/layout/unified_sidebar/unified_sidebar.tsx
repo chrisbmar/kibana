@@ -5,13 +5,18 @@
  * 2.0.
  */
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import useLocalStorage from 'react-use/lib/useLocalStorage';
 
-import { EuiFlexGroup, EuiPanel } from '@elastic/eui';
+import { EuiButtonIcon, EuiPopover, EuiToolTip, EuiWindowEvent, useEuiTheme } from '@elastic/eui';
+import { i18n } from '@kbn/i18n';
+import { isMac } from '@kbn/shared-ux-utility';
+import { AGENT_BUILDER_EVENT_TYPES, AGENT_BUILDER_UI_EBT } from '@kbn/agent-builder-common';
 import { css } from '@emotion/react';
 
+import { useKibana } from '../../../hooks/use_kibana';
+import { useSidebarCollapsed } from '../../../hooks/use_sidebar_collapsed';
 import { storageKeys } from '../../../storage_keys';
 import {
   getSidebarViewForRoute,
@@ -26,18 +31,21 @@ import { ConversationSidebarView } from './views/conversation_view';
 import { ManageSidebarView } from './views/manage_view';
 import { SidebarHeader } from './shared/sidebar_header';
 
-export const SIDEBAR_WIDTH = 300;
-export const CONDENSED_SIDEBAR_WIDTH = 64;
+const menuLabel = i18n.translate('xpack.agentBuilder.sidebar.conversationsButtonLabel', {
+  defaultMessage: 'Conversations',
+});
 
-interface UnifiedSidebarProps {
-  isCondensed: boolean;
-  onToggleCondensed: () => void;
-}
+const menuTooltip = i18n.translate('xpack.agentBuilder.sidebar.conversationsTooltip', {
+  defaultMessage: 'Conversations ({shortcut})',
+  values: { shortcut: isMac ? '⌘ .' : 'Ctrl + .' },
+});
 
-export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
-  isCondensed,
-  onToggleCondensed,
-}) => {
+export const UnifiedSidebar: React.FC = () => {
+  const { euiTheme } = useEuiTheme();
+  const {
+    services: { analytics },
+  } = useKibana();
+  const [isCollapsed, setIsCollapsed] = useSidebarCollapsed();
   const location = useLocation();
   const sidebarView = getSidebarViewForRoute(location.pathname);
   const agentIdFromUrl = getAgentIdFromPath(location.pathname);
@@ -53,47 +61,79 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     }
   }, [isAgentsFetched, agentIdFromUrl, validateAgentId, setStoredAgentId]);
 
-  const getNavigationPath = useCallback(
-    (newAgentId: string) => getPathWithSwitchedAgent(newAgentId),
-    []
-  );
+  const closePopover = () => setIsCollapsed(true);
+  const togglePopover = (kind: 'button' | 'other') => {
+    analytics.reportEvent(AGENT_BUILDER_EVENT_TYPES.UiClick, {
+      ebt_element: AGENT_BUILDER_UI_EBT.element.sidebar,
+      ebt_action: AGENT_BUILDER_UI_EBT.action.navSidebar.SIDEBAR_TOGGLE,
+      ebt_detail: isCollapsed
+        ? AGENT_BUILDER_UI_EBT.detail.sidebarToggle.EXPAND
+        : AGENT_BUILDER_UI_EBT.detail.sidebarToggle.CONDENSE,
+      element_kind: kind,
+    });
+    setIsCollapsed(!isCollapsed);
+  };
 
-  const sidebarStyles = css`
-    width: ${isCondensed ? CONDENSED_SIDEBAR_WIDTH : SIDEBAR_WIDTH}px;
-    height: 100%;
-    border-radius: 0;
-    display: flex;
-    flex-direction: column;
-  `;
-
-  const sidebarContentStyles = css`
-    flex: 1;
-    position: relative;
-    overflow: hidden;
-  `;
+  const onKeyDown = (event: KeyboardEvent) => {
+    if ((event.code === 'Period' || event.key === '.') && (isMac ? event.metaKey : event.ctrlKey)) {
+      event.preventDefault();
+      togglePopover('other');
+    }
+  };
 
   return (
-    <EuiPanel
-      css={sidebarStyles}
-      paddingSize="none"
-      hasShadow={false}
-      hasBorder={false}
-      role="navigation"
-      aria-label="Agent Builder navigation"
-    >
-      <SidebarHeader
-        sidebarView={sidebarView}
-        agentId={agentIdFromUrl ?? getLastAgentId()}
-        getNavigationPath={getNavigationPath}
-        isCondensed={isCondensed}
-        onToggleCondensed={onToggleCondensed}
-      />
-      {!isCondensed && (
-        <EuiFlexGroup css={sidebarContentStyles}>
-          {sidebarView === 'conversation' && <ConversationSidebarView />}
-          {sidebarView === 'manage' && <ManageSidebarView pathname={location.pathname} />}
-        </EuiFlexGroup>
-      )}
-    </EuiPanel>
+    <>
+      <EuiWindowEvent event="keydown" handler={onKeyDown} />
+      <EuiPopover
+        aria-label={menuLabel}
+        anchorPosition="downLeft"
+        panelPaddingSize="none"
+        isOpen={!isCollapsed}
+        closePopover={closePopover}
+        repositionOnScroll
+        button={
+          <EuiToolTip content={menuTooltip} disableScreenReaderOutput>
+            <EuiButtonIcon
+              iconType="menu"
+              color="text"
+              size="s"
+              aria-label={menuLabel}
+              aria-expanded={!isCollapsed}
+              aria-haspopup="dialog"
+              onClick={() => togglePopover('button')}
+              data-test-subj="agentBuilderConversationMenuButton"
+            />
+          </EuiToolTip>
+        }
+      >
+        <nav
+          aria-label={menuLabel}
+          css={css`
+            inline-size: min(340px, calc(100vw - 2 * ${euiTheme.size.l}));
+            block-size: min(640px, 75dvh);
+            display: flex;
+            flex-direction: column;
+          `}
+        >
+          <SidebarHeader
+            sidebarView={sidebarView}
+            agentId={agentIdFromUrl ?? getLastAgentId()}
+            getNavigationPath={getPathWithSwitchedAgent}
+            isCondensed={false}
+            onToggleCondensed={closePopover}
+          />
+          <div
+            css={css`
+              flex: 1;
+              min-block-size: 0;
+              overflow-y: auto;
+            `}
+          >
+            {sidebarView === 'conversation' && <ConversationSidebarView />}
+            {sidebarView === 'manage' && <ManageSidebarView pathname={location.pathname} />}
+          </div>
+        </nav>
+      </EuiPopover>
+    </>
   );
 };

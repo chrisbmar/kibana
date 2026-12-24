@@ -10,35 +10,35 @@ import { useHistory } from 'react-router-dom';
 import type { Location } from 'history';
 import { searchParamNames } from '../search_param_names';
 
-const hasCollapsedHint = (search: string): boolean =>
-  new URLSearchParams(search).get(searchParamNames.sidebarCollapsed) === 'true';
-
-/**
- * Keeps the sidebar collapsed state. A `sidebarCollapsed=true` URL param collapses it once,
- * then the param is removed from the URL.
- */
+// The conversation popover starts closed. Keep consuming the old sidebar hint from shared links.
 export const useSidebarCollapsed = (): [boolean, React.Dispatch<React.SetStateAction<boolean>>] => {
   const history = useHistory();
-  const [isCondensed, setIsCondensed] = useState(() => hasCollapsedHint(history.location.search));
+  const [isCollapsed, setIsCollapsed] = useState(true);
 
   useEffect(() => {
-    // `consumeHint` reads the URL param, collapses the sidebar, and removes the param.
-    // It runs once on mount, and again on each in-app URL change (the layout stays mounted).
     const consumeHint = ({ pathname, search, hash, state }: Location) => {
       const searchParams = new URLSearchParams(search);
       if (!searchParams.has(searchParamNames.sidebarCollapsed)) {
         return;
       }
-      if (hasCollapsedHint(search)) {
-        setIsCondensed(true);
-      }
       searchParams.delete(searchParamNames.sidebarCollapsed);
       history.replace({ pathname, search: searchParams.toString(), hash, state });
     };
 
+    let { pathname } = history.location;
     consumeHint(history.location);
-    return history.listen(consumeHint);
+    return history.listen((location, action) => {
+      if (
+        action !== 'REPLACE' ||
+        location.pathname !== pathname ||
+        new URLSearchParams(location.search).get(searchParamNames.sidebarCollapsed) === 'true'
+      ) {
+        setIsCollapsed(true);
+      }
+      pathname = location.pathname;
+      consumeHint(location);
+    });
   }, [history]);
 
-  return [isCondensed, setIsCondensed];
+  return [isCollapsed, setIsCollapsed];
 };

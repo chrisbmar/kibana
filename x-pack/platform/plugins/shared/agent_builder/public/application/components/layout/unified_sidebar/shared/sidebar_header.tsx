@@ -37,6 +37,9 @@ const labels = {
   toggleSidebar: i18n.translate('xpack.agentBuilder.sidebar.header.toggleSidebar', {
     defaultMessage: 'Toggle sidebar',
   }),
+  closeMenu: i18n.translate('xpack.agentBuilder.sidebar.header.closeMenuButtonLabel', {
+    defaultMessage: 'Close conversations',
+  }),
   newConversation: i18n.translate('xpack.agentBuilder.sidebar.header.newConversation', {
     defaultMessage: 'New chat',
   }),
@@ -133,7 +136,12 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({
 
   return (
     <EuiFlexGroup direction="column" css={headerStyles}>
-      <EuiFlexGroup alignItems="center" justifyContent="spaceBetween" gutterSize="s">
+      <EuiFlexGroup
+        responsive={false}
+        alignItems="center"
+        justifyContent="spaceBetween"
+        gutterSize="s"
+      >
         {sidebarView === 'conversation' ? (
           <EuiFlexItem grow={true}>
             <AgentSelector agentId={agentId} getNavigationPath={getNavigationPath} />
@@ -165,11 +173,10 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({
         )}
         {
           <EuiFlexItem grow={false}>
-            <EuiToolTip content={labels.toggleSidebar} disableScreenReaderOutput>
+            <EuiToolTip content={labels.closeMenu} disableScreenReaderOutput>
               <EuiButtonIcon
-                iconType="transitionLeftOut"
-                aria-label={labels.toggleSidebar}
-                aria-expanded={true}
+                iconType="cross"
+                aria-label={labels.closeMenu}
                 color="text"
                 css={headingColorStyles}
                 size="xs"

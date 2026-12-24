@@ -20,12 +20,12 @@ const renderSidebarCollapsed = (history: MemoryHistory) =>
   });
 
 describe('useSidebarCollapsed', () => {
-  it('starts expanded when the param is absent', () => {
+  it('starts closed when the param is absent', () => {
     const history = createMemoryHistory({ initialEntries: ['/conversations/1?foo=bar'] });
 
     const { result } = renderSidebarCollapsed(history);
 
-    expect(result.current[0]).toBe(false);
+    expect(result.current[0]).toBe(true);
     expect(history.location.search).toBe('?foo=bar');
   });
 
@@ -79,7 +79,7 @@ describe('useSidebarCollapsed', () => {
     expect(history.location.search).toBe('');
   });
 
-  it('opens expanded after a reload once the param was consumed', () => {
+  it('stays closed after a reload once the param was consumed', () => {
     const history = createMemoryHistory({
       initialEntries: ['/conversations/1?sidebarCollapsed=true'],
     });
@@ -87,12 +87,13 @@ describe('useSidebarCollapsed', () => {
 
     const { result } = renderSidebarCollapsed(history);
 
-    expect(result.current[0]).toBe(false);
+    expect(result.current[0]).toBe(true);
   });
 
   it('collapses and consumes the param on in-app navigation', () => {
     const history = createMemoryHistory({ initialEntries: ['/conversations/1'] });
     const { result } = renderSidebarCollapsed(history);
+    act(() => result.current[1](false));
     expect(result.current[0]).toBe(false);
 
     act(() => history.push('/conversations/2?openConversationDetails=true&sidebarCollapsed=true'));
@@ -100,6 +101,16 @@ describe('useSidebarCollapsed', () => {
     expect(result.current[0]).toBe(true);
     expect(history.location.pathname).toBe('/conversations/2');
     expect(history.location.search).toBe('?openConversationDetails=true');
+  });
+
+  it('closes when switching chats and keeps the popover open on query-only replacements', () => {
+    const history = createMemoryHistory({ initialEntries: ['/conversations/1'] });
+    const { result } = renderSidebarCollapsed(history);
+    act(() => result.current[1](false));
+    act(() => history.replace('/conversations/1?foo=bar'));
+    expect(result.current[0]).toBe(false);
+    act(() => history.push('/conversations/2'));
+    expect(result.current[0]).toBe(true);
   });
 
   it('stays collapsed on later navigation without the param', () => {
