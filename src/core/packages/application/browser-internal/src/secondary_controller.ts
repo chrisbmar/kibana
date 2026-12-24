@@ -95,6 +95,7 @@ export interface SecondaryControllerDeps {
   stop$: Observable<void>;
   resolveTargetPath: (appId: string, path?: string, deepLinkId?: string) => string | undefined;
   navigateToApp: (appId: string, options?: NavigateToAppOptions) => Promise<void>;
+  navigateToUrl: (url: string) => Promise<void>;
 }
 
 export interface SecondaryController {
@@ -111,8 +112,10 @@ export function createSecondaryController({
   stop$,
   resolveTargetPath,
   navigateToApp,
+  navigateToUrl,
 }: SecondaryControllerDeps): SecondaryController {
   const session$ = new BehaviorSubject<SecondarySession | null>(null);
+  const toolbarHost$ = new BehaviorSubject<HTMLElement | null>(null);
   const storageKey = `${TWO_PANEL_SESSION_KEY}:${basePath.get()}`;
   const lastPrimaryStorageKey = `${TWO_PANEL_LAST_PRIMARY_KEY}:${basePath.get()}`;
 
@@ -220,7 +223,7 @@ export function createSecondaryController({
     await navigateToApp(active.appId, { path: route });
   };
 
-  const dock = async () => {
+  const dock: SecondaryApplicationStart['dock'] = async (options) => {
     const appId = dockableAppId$.value;
     const app = appId ? availableApps.get(appId) : undefined;
     if (!appId || !app?.secondary?.mount || !history) {
@@ -229,12 +232,15 @@ export function createSecondaryController({
 
     const appRoute = app.appRoute || `/app/${app.id}`;
     const route = getRelativeAppPath(history.location, appRoute);
-    const target = resolveReturnTarget();
-    if (!target) {
-      return;
+    if (options) {
+      await navigateToUrl(options.primaryUrl);
+    } else {
+      const target = resolveReturnTarget();
+      if (!target) {
+        return;
+      }
+      await navigateToApp(target.appId, { path: target.path });
     }
-
-    await navigateToApp(target.appId, { path: target.path });
     if (dockableAppId$.value === appId) {
       return;
     }
@@ -406,6 +412,10 @@ export function createSecondaryController({
         takeUntil(stop$)
       ),
       dock,
+      fullViewToolbar: {
+        setHost: (element) => toolbarHost$.next(element),
+        host$: toolbarHost$.asObservable(),
+      },
     },
     session$,
     tryRouteAppNavigation,
@@ -413,6 +423,7 @@ export function createSecondaryController({
       unlistenRootHistory?.();
       session$.value?.unlisten();
       session$.complete();
+      toolbarHost$.complete();
       dockableAppId$.complete();
     },
   };

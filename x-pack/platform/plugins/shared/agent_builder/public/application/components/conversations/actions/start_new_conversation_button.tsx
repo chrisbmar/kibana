@@ -6,7 +6,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { EuiButton } from '@elastic/eui';
+import { EuiButton, EuiButtonIcon, EuiToolTip } from '@elastic/eui';
 import { i18n } from '@kbn/i18n';
 import { AGENT_BUILDER_UI_EBT } from '@kbn/agent-builder-common';
 import { getEbtProps } from '@kbn/ebt-click';
@@ -22,7 +22,7 @@ const NEW_CONVERSATION_BUTTON_LABEL = i18n.translate(
   }
 );
 
-export const StartNewConversationButton: React.FC = () => {
+export const StartNewConversationButton: React.FC<{ iconOnly?: boolean }> = ({ iconOnly }) => {
   const { navigateToAgentBuilderUrl } = useNavigation();
   const { isEmbeddedContext, setConversationId, resetAttachments } = useConversationContext();
   const { agentId: lastAgentId, isReady: isLastAgentIdReady } = useLastAgentId();
@@ -44,19 +44,29 @@ export const StartNewConversationButton: React.FC = () => {
 
   const isDisabled = !isEmbeddedContext && !isLastAgentIdReady;
 
-  return (
-    <EuiButton
-      color="primary"
-      fill
-      onClick={handleClick}
-      isDisabled={isDisabled}
-      data-test-subj="startNewConversationButton"
-      {...getEbtProps({
-        element: AGENT_BUILDER_UI_EBT.element.pageContent,
-        action: AGENT_BUILDER_UI_EBT.action.conversation.START_NEW,
-        detail: 'conversation',
-      })}
-    >
+  const buttonProps = {
+    onClick: handleClick,
+    isDisabled,
+    'data-test-subj': 'startNewConversationButton',
+    ...getEbtProps({
+      element: AGENT_BUILDER_UI_EBT.element.pageContent,
+      action: AGENT_BUILDER_UI_EBT.action.conversation.START_NEW,
+      detail: 'conversation',
+    }),
+  };
+
+  return iconOnly ? (
+    <EuiToolTip content={NEW_CONVERSATION_BUTTON_LABEL} disableScreenReaderOutput>
+      <EuiButtonIcon
+        {...buttonProps}
+        iconType="plus"
+        size="s"
+        color="text"
+        aria-label={NEW_CONVERSATION_BUTTON_LABEL}
+      />
+    </EuiToolTip>
+  ) : (
+    <EuiButton color="primary" fill {...buttonProps}>
       {NEW_CONVERSATION_BUTTON_LABEL}
     </EuiButton>
   );

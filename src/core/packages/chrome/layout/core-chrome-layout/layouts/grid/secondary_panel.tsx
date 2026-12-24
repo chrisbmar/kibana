@@ -11,7 +11,9 @@ import type { ReactNode } from 'react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { css } from '@emotion/react';
 import {
+  EuiButtonEmpty,
   EuiButtonIcon,
+  EuiFlexGroup,
   EuiHorizontalRule,
   EuiIcon,
   EuiPopover,
@@ -22,11 +24,21 @@ import {
   type EuiThemeComputed,
   type UseEuiTheme,
 } from '@elastic/eui';
+import { i18n } from '@kbn/i18n';
 import { layoutVar, layoutVarName } from '@kbn/ui-chrome-layout';
 import type { SecondaryApplicationStart, SecondaryViewMode } from '@kbn/core-application-browser';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform);
 const VIEW_MODE_SHORTCUT = IS_MAC ? '⇧⌘;' : 'Ctrl+Shift+;';
+const sideBySideLabel = i18n.translate('core.secondaryPanel.sideBySide', {
+  defaultMessage: 'Side by side',
+});
+const showNavigationLabel = i18n.translate('core.secondaryPanel.showNavigation', {
+  defaultMessage: 'Show Kibana navigation',
+});
+const hideNavigationLabel = i18n.translate('core.secondaryPanel.hideNavigation', {
+  defaultMessage: 'Hide Kibana navigation',
+});
 const isSemicolon = (event: KeyboardEvent) =>
   event.code === 'Semicolon' || event.key === ';' || event.key === ':';
 
@@ -217,6 +229,8 @@ export function useSecondaryPanel(
 ) {
   const [isOpen, setIsOpen] = useState(() => secondary?.isOpen() ?? false);
   const [canDock, setCanDock] = useState(() => secondary?.canDock() ?? false);
+  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
+  const [showNavigation, setShowNavigation] = useState(false);
   const [preferredWidth, setPreferredWidth] = useState(readSavedSecondaryWidth);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [isResizing, setIsResizing] = useState(false);
@@ -227,9 +241,14 @@ export function useSecondaryPanel(
     }
     const openSub = secondary.isOpen$.subscribe(setIsOpen);
     const dockSub = secondary.canDock$.subscribe(setCanDock);
+    const hostSub = secondary.fullViewToolbar?.host$.subscribe((host) => {
+      setToolbarHost(host);
+      setShowNavigation(false);
+    });
     return () => {
       openSub.unsubscribe();
       dockSub.unsubscribe();
+      hostSub?.unsubscribe();
     };
   }, [secondary]);
 
@@ -276,19 +295,30 @@ export function useSecondaryPanel(
     [width, navigationWidth, sidebarWidth]
   );
 
-  return { isOpen, canDock, width, isResizing, onResizeStart };
+  return {
+    isOpen,
+    canDock,
+    width,
+    isResizing,
+    onResizeStart,
+    toolbarHost: canDock ? toolbarHost : null,
+    showNavigation,
+    toggleNavigation: () => setShowNavigation((visible) => !visible),
+  };
 }
 
 interface SecondaryPanelToolbarProps {
   viewMode: SecondaryViewMode;
   onSelectViewMode: (mode: SecondaryViewMode) => void;
   onClose?: () => void;
+  navigation?: { visible: boolean; toggle: () => void };
 }
 
 export const SecondaryPanelToolbar = ({
   viewMode,
   onSelectViewMode,
   onClose,
+  navigation,
 }: SecondaryPanelToolbarProps) => {
   const { euiTheme } = useEuiTheme();
   const [isViewModeOpen, setIsViewModeOpen] = useState(false);
@@ -316,6 +346,35 @@ export const SecondaryPanelToolbar = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullView, selectViewMode]);
+
+  if (navigation) {
+    const label = navigation.visible ? hideNavigationLabel : showNavigationLabel;
+    return (
+      <EuiFlexGroup alignItems="center" gutterSize="xs" responsive={false}>
+        <EuiToolTip content={VIEW_MODE_SHORTCUT} disableScreenReaderOutput>
+          <EuiButtonEmpty
+            size="s"
+            color="text"
+            iconType="transitionRightIn"
+            onClick={() => selectViewMode('sideBySide')}
+            data-test-subj="twoPanelSideBySideOption"
+          >
+            {sideBySideLabel}
+          </EuiButtonEmpty>
+        </EuiToolTip>
+        <EuiToolTip content={label} disableScreenReaderOutput>
+          <EuiButtonIcon
+            size="s"
+            color="text"
+            iconType={navigation.visible ? 'fullScreen' : 'fullScreenExit'}
+            aria-label={label}
+            onClick={navigation.toggle}
+            data-test-subj="twoPanelToggleNavigation"
+          />
+        </EuiToolTip>
+      </EuiFlexGroup>
+    );
+  }
 
   const viewModeButton = (
     <EuiToolTip content="View mode" disableScreenReaderOutput>
@@ -360,7 +419,7 @@ export const SecondaryPanelToolbar = ({
           >
             <span css={viewModeOptionLabelStyles(euiTheme)}>
               <ViewModeIcon mode="sideBySide" />
-              Side by side
+              {sideBySideLabel}
             </span>
             {!isFullView && <EuiIcon type="check" size="s" aria-hidden={true} />}
           </button>

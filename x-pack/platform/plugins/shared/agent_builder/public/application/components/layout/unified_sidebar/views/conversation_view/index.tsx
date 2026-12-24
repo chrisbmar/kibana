@@ -223,7 +223,11 @@ export const ConversationSidebarView: React.FC<{ onNavigate: () => void }> = ({ 
     onClick: ({ currentTarget }) => {
       const { href } = currentTarget;
       onNavigate();
-      void application.navigateToUrl(href);
+      if (application.secondary?.canDock()) {
+        void application.secondary.dock({ primaryUrl: href });
+      } else {
+        void application.navigateToUrl(href);
+      }
     },
   });
 

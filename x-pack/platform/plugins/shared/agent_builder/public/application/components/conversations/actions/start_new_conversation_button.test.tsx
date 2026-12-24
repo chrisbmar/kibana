@@ -34,10 +34,10 @@ const mockUseConversationContext = jest.mocked(useConversationContext);
 const mockUseNavigation = jest.mocked(useNavigation);
 const mockUseLastAgentId = jest.mocked(useLastAgentId);
 
-const renderButton = () =>
+const renderButton = (iconOnly = false) =>
   render(
     <IntlProvider locale="en">
-      <StartNewConversationButton />
+      <StartNewConversationButton iconOnly={iconOnly} />
     </IntlProvider>
   );
 
@@ -74,7 +74,7 @@ describe('StartNewConversationButton', () => {
     expect(navigateToAgentBuilderUrl).not.toHaveBeenCalled();
   });
 
-  it('navigates instead of resetting when not in embedded context', () => {
+  it.each([true, false])('starts a new conversation on the page (iconOnly=%s)', (iconOnly) => {
     mockUseConversationContext.mockReturnValue({
       isEmbeddedContext: false,
       setConversationId,
@@ -82,8 +82,8 @@ describe('StartNewConversationButton', () => {
       conversationActions: {} as never,
     });
 
-    renderButton();
-    fireEvent.click(screen.getByTestId('startNewConversationButton'));
+    renderButton(iconOnly);
+    fireEvent.click(screen.getByRole('button', { name: 'Start new conversation' }));
 
     expect(navigateToAgentBuilderUrl).toHaveBeenCalledTimes(1);
     expect(resetAttachments).not.toHaveBeenCalled();

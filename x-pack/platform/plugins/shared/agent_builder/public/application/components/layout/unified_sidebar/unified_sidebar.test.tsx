@@ -12,13 +12,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from '@kbn/shared-ux-router';
 
 const mockClosePanel = jest.fn();
+const mockDock = jest.fn();
+const mockCanDock = jest.fn();
 const mockNavigateToUrl = jest.fn();
 
 jest.mock('../../../hooks/use_kibana', () => ({
   useKibana: () => ({
     services: {
       analytics: { reportEvent: jest.fn() },
-      application: { secondary: { close: mockClosePanel }, navigateToUrl: mockNavigateToUrl },
+      application: {
+        secondary: { close: mockClosePanel, dock: mockDock, canDock: mockCanDock },
+        navigateToUrl: mockNavigateToUrl,
+      },
     },
   }),
 }));
@@ -111,6 +116,7 @@ const renderSidebar = (path: string) => {
 describe('UnifiedSidebar', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCanDock.mockReturnValue(false);
   });
 
   it.each(['', '?sidebarCollapsed=true'])(
@@ -154,6 +160,18 @@ describe('UnifiedSidebar', () => {
       );
     });
 
+    it.each(['Agents', 'Context'])('docks the full chat alongside %s', (name) => {
+      mockCanDock.mockReturnValue(true);
+      renderSidebar('/agents/my-agent/conversations/abc-123');
+      const link = screen.getByRole<HTMLAnchorElement>('link', { name });
+      fireEvent.click(link, { metaKey: true });
+      expect(mockDock).not.toHaveBeenCalled();
+      fireEvent.click(link);
+      expect(mockDock).toHaveBeenCalledWith({ primaryUrl: link.href });
+      expect(mockNavigateToUrl).not.toHaveBeenCalled();
+      expect(mockClosePanel).not.toHaveBeenCalled();
+    });
+
     it.each(['Agents', 'Context'])(
       'opens %s in the primary view and closes only the popover',
       async (name) => {
@@ -164,6 +182,7 @@ describe('UnifiedSidebar', () => {
         expect(mockNavigateToUrl).not.toHaveBeenCalled();
 
         fireEvent.click(link);
+        expect(mockDock).not.toHaveBeenCalled();
         expect(mockClosePanel).not.toHaveBeenCalled();
         expect(mockNavigateToUrl).toHaveBeenCalledWith(link.href);
         await waitFor(() =>

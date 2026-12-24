@@ -186,7 +186,13 @@ export interface SecondaryApplicationStart {
   promote(): Promise<void>;
   canDock(): boolean;
   canDock$: Observable<boolean>;
-  dock(): Promise<void>;
+  /** Dock alongside the requested URL, or return to the previous primary app. */
+  dock(options?: { primaryUrl: string }): Promise<void>;
+  /** A full-view app can host the view controls in its own header and start with navigation hidden. */
+  fullViewToolbar?: {
+    setHost: (element: HTMLElement | null) => void;
+    host$: Observable<HTMLElement | null>;
+  };
 }
 
 /**

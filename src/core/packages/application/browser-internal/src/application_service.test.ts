@@ -1472,6 +1472,20 @@ describe('two-panel secondary app (POC)', () => {
     secondary.close();
     secondary.open('assistant');
     expect(secondary.getCurrentAppId()).toBe('assistant');
+
+    await secondary.promote();
+    await navigateToApp('assistant', { path: '/chat/3?agent=test#latest' });
+    for (const path of ['/app/arc/settings', '/app/discover']) {
+      await secondary.dock({ primaryUrl: `/s/myspace${path}` });
+      expect(history.location.pathname).toBe(path);
+      expect(secondary.getCurrentAppId()).toBe('assistant');
+      await secondary.promote();
+      expect(history.location).toMatchObject({
+        pathname: '/app/arc/chat/3',
+        search: '?agent=test',
+        hash: '#latest',
+      });
+    }
   });
 
   it('preserves the conversation when promoting and docking an app with a custom route', async () => {

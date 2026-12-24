@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import type { ChromeLayoutConfig } from '@kbn/ui-chrome-layout';
 import { ChromeLayout, ChromeLayoutConfigProvider } from '@kbn/ui-chrome-layout';
 import {
@@ -103,6 +104,8 @@ export class GridLayout implements LayoutService {
       const sidebarWidth = useSidebarWidth();
       const navigationWidth = useSideNavWidth();
       const secondaryPanel = useSecondaryPanel(secondary, navigationWidth, sidebarWidth);
+      const { toolbarHost, showNavigation, toggleNavigation } = secondaryPanel;
+      const showChrome = chromeVisible && (!toolbarHost || showNavigation);
 
       // Assign main layout parts first
       let header: ReactNode;
@@ -110,7 +113,7 @@ export class GridLayout implements LayoutService {
       let banner: ReactNode;
       let applicationTopBar: ReactNode;
 
-      if (chromeVisible) {
+      if (showChrome) {
         if (chromeStyle === 'classic') {
           header = <ClassicHeader />;
         } else {
@@ -134,6 +137,9 @@ export class GridLayout implements LayoutService {
         secondary && secondaryPanel.canDock ? (
           <SecondaryPanelToolbar
             viewMode="full"
+            navigation={
+              toolbarHost ? { visible: showNavigation, toggle: toggleNavigation } : undefined
+            }
             onSelectViewMode={(mode) => {
               if (mode === 'sideBySide') {
                 void secondary.dock();
@@ -142,7 +148,7 @@ export class GridLayout implements LayoutService {
           />
         ) : null;
 
-      const usePromotedTopBar = Boolean(promotedToolbar && !applicationTopBar);
+      const usePromotedTopBar = Boolean(promotedToolbar && !toolbarHost && !applicationTopBar);
 
       // Project chrome gets top/left spacing from the header and side nav; when either slot is
       // absent, keep the 8px frame margin on that exposed edge.
@@ -186,8 +192,10 @@ export class GridLayout implements LayoutService {
               <>
                 {!chromeVisible && <ChromelessHeader />}
                 <div id="globalBannerList">{appBannerComponent}</div>
-                {promotedToolbar && !usePromotedTopBar && promotedToolbar}
-                <AppWrapper chromeVisible={chromeVisible}>
+                {toolbarHost
+                  ? createPortal(promotedToolbar, toolbarHost)
+                  : !usePromotedTopBar && promotedToolbar}
+                <AppWrapper chromeVisible={showChrome}>
                   <div id={APP_FIXED_VIEWPORT_ID} />
                   {appComponent}
                 </AppWrapper>

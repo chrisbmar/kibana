@@ -358,6 +358,7 @@ export class ApplicationService {
       stop$: this.stop$,
       resolveTargetPath,
       navigateToApp,
+      navigateToUrl,
     });
     this.secondaryController = secondaryController;
 
