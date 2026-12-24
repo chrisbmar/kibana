@@ -5,10 +5,9 @@
  * 2.0.
  */
 
-import type { AppHeaderBack, AppHeaderMenu } from '@kbn/app-header';
+import type { AppHeaderMenu } from '@kbn/app-header';
 import { ContentList, ContentListFooter, ContentListToolbar } from '@kbn/content-list';
 import { ContentListClientProvider, createFilterControl } from '@kbn/content-list-provider-client';
-import { AGENT_BUILDER_APP_ID } from '@kbn/deeplinks-agent-builder';
 import { i18n } from '@kbn/i18n';
 import React, { useMemo, useState } from 'react';
 import { CONTEXT_ENGINE_UI_EBT } from '../../common/telemetry';
@@ -88,15 +87,6 @@ const ContextLandingPageContent = ({
     };
   }, [onOpenCreateModal, showCreateInHeader]);
 
-  // The parent of Context is the Arc app. No back target when Arc is not available to the user.
-  const arcNavLink = services.chrome.navLinks.get(AGENT_BUILDER_APP_ID);
-  const arcUrl = arcNavLink?.url;
-  const arcTitle = arcNavLink?.title;
-  const headerBack = useMemo<AppHeaderBack | undefined>(
-    () => (arcUrl && arcTitle ? { href: arcUrl, label: arcTitle } : undefined),
-    [arcUrl, arcTitle]
-  );
-
   const headerDescription = useMemo(
     () => ({
       text: landingDescriptionText,
@@ -112,7 +102,6 @@ const ContextLandingPageContent = ({
         description={headerDescription}
         menu={headerMenu}
         docLink={contextEngineLinks.overview}
-        back={headerBack}
       />
       <ContextEnginePageSection>
         {error ? (

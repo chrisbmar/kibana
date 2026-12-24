@@ -6,6 +6,7 @@
  */
 
 import { EuiProvider } from '@elastic/eui';
+import { APP_HEADER_TEST_SUBJECTS } from '@kbn/app-header';
 import { MockAppHeaderProvider } from '@kbn/app-header/mocks';
 import { coreMock, scopedHistoryMock } from '@kbn/core/public/mocks';
 import { contentListQueryClient } from '@kbn/content-list-provider';
@@ -109,6 +110,23 @@ describe('ContextLandingPage', () => {
     localStorage.removeItem(AI_INDEX_LISTING_PAGE_SIZE_KEY);
     await contentListQueryClient.cancelQueries();
     contentListQueryClient.clear();
+  });
+
+  it('omits the back button on the landing page even when Arc is available', async () => {
+    const core = createCore();
+    core.chrome.navLinks.get.mockReturnValue({
+      id: 'agent_builder',
+      title: 'Arc',
+      baseUrl: '/app/arc',
+      url: '/app/arc',
+      href: '/app/arc',
+      visibleIn: ['globalSearch'],
+    });
+    mockContextEngineHttpGet(core, [buildAiIndex()]);
+    renderWithProviders(core);
+
+    await screen.findAllByTestId('contextAiIndexCard');
+    expect(screen.queryByTestId(APP_HEADER_TEST_SUBJECTS.back)).not.toBeInTheDocument();
   });
 
   it('renders the onboarding panel when there are no indexes', async () => {

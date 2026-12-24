@@ -6,7 +6,6 @@
  */
 
 import type {
-  AppHeaderBack,
   AppHeaderBadge,
   AppHeaderDescription,
   AppHeaderMenu,
@@ -32,7 +31,6 @@ interface ContextEngineLandingHeaderProps {
   description: AppHeaderDescription;
   menu?: AppHeaderMenu;
   docLink?: string;
-  back?: AppHeaderBack;
 }
 
 export const ContextEngineLandingHeader = ({
@@ -40,15 +38,8 @@ export const ContextEngineLandingHeader = ({
   description,
   menu,
   docLink,
-  back,
 }: ContextEngineLandingHeaderProps) => (
-  <AppHeader
-    title={pageTitle}
-    description={description}
-    menu={menu}
-    docLink={docLink}
-    back={back}
-  />
+  <AppHeader title={pageTitle} description={description} menu={menu} docLink={docLink} />
 );
 
 interface ContextEngineSubPageHeaderProps {
