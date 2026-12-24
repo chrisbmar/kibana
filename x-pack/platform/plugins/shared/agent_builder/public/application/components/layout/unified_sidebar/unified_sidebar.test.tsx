@@ -15,6 +15,10 @@ jest.mock('../../../hooks/use_kibana', () => ({
   useKibana: () => ({ services: {} }),
 }));
 
+jest.mock('../../../hooks/use_context_app_link', () => ({
+  useContextAppLink: () => ({ href: '/app/context_engine', title: 'Context' }),
+}));
+
 jest.mock('../../../hooks/use_navigation', () => ({
   useNavigation: () => ({ navigateToAgentBuilderUrl: jest.fn() }),
 }));
@@ -28,7 +32,7 @@ jest.mock('../../../hooks/agents/use_validate_agent_id', () => ({
 }));
 
 jest.mock('../../../hooks/use_last_agent_id', () => ({
-  useLastAgentId: () => 'test-agent',
+  useLastAgentId: () => ({ agentId: 'test-agent', isReady: true }),
   getLastAgentId: () => 'test-agent',
 }));
 
@@ -91,10 +95,13 @@ const renderSidebar = (path: string) =>
 
 describe('UnifiedSidebar', () => {
   describe('conversation sidebar', () => {
-    it('renders for agent root route', () => {
-      renderSidebar('/agents/my-agent');
-      expect(screen.getByTestId('agentBuilderSidebar-conversation')).toBeInTheDocument();
-      expect(screen.queryByTestId('agentBuilderSidebar-manage')).not.toBeInTheDocument();
+    it('links to Agents and Context from a new chat', () => {
+      renderSidebar('/agents/my-agent/conversations/new');
+      expect(screen.getByRole('link', { name: 'Agents' })).toHaveAttribute('href', '/agents');
+      expect(screen.getByRole('link', { name: 'Context' })).toHaveAttribute(
+        'href',
+        '/app/context_engine'
+      );
     });
 
     it('renders for conversation route', () => {
@@ -102,53 +109,46 @@ describe('UnifiedSidebar', () => {
       expect(screen.getByTestId('agentBuilderSidebar-conversation')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-manage')).not.toBeInTheDocument();
     });
-
-    it('renders for overview route', () => {
-      renderSidebar('/agents/my-agent/overview');
-      expect(screen.getByTestId('agentBuilderSidebar-conversation')).toBeInTheDocument();
-      expect(screen.queryByTestId('agentBuilderSidebar-manage')).not.toBeInTheDocument();
-    });
-
-    it('renders for skills route', () => {
-      renderSidebar('/agents/my-agent/skills');
-      expect(screen.getByTestId('agentBuilderSidebar-conversation')).toBeInTheDocument();
-      expect(screen.queryByTestId('agentBuilderSidebar-manage')).not.toBeInTheDocument();
-    });
-
-    it('renders for plugins route', () => {
-      renderSidebar('/agents/my-agent/plugins');
-      expect(screen.getByTestId('agentBuilderSidebar-conversation')).toBeInTheDocument();
-      expect(screen.queryByTestId('agentBuilderSidebar-manage')).not.toBeInTheDocument();
-    });
   });
 
   describe('manage sidebar', () => {
+    it.each([
+      '/agents/my-agent',
+      '/agents/my-agent/overview',
+      '/agents/my-agent/skills',
+      '/agents/my-agent/plugins',
+    ])('selects the manage view for %s', (path) => {
+      renderSidebar(path);
+      expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
+      expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
+    });
+
     it('renders for manage agents route', () => {
-      renderSidebar('/manage/agents');
+      renderSidebar('/agents');
       expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
     });
 
     it('renders for manage tools route', () => {
-      renderSidebar('/manage/tools');
+      renderSidebar('/tools');
       expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
     });
 
     it('renders for manage skills route', () => {
-      renderSidebar('/manage/skills');
+      renderSidebar('/skills');
       expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
     });
 
     it('renders for manage plugins route', () => {
-      renderSidebar('/manage/plugins');
+      renderSidebar('/plugins');
       expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
     });
 
     it('renders for manage connectors route', () => {
-      renderSidebar('/manage/connectors');
+      renderSidebar('/connectors');
       expect(screen.getByTestId('agentBuilderSidebar-manage')).toBeInTheDocument();
       expect(screen.queryByTestId('agentBuilderSidebar-conversation')).not.toBeInTheDocument();
     });

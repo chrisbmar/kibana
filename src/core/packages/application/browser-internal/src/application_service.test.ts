@@ -1390,6 +1390,46 @@ describe('two-panel secondary app (POC)', () => {
     service?.stop();
   });
 
+  it('preserves the conversation when promoting and docking an app with a custom route', async () => {
+    const http = httpServiceMock.createSetupContract({ basePath: '/s/myspace' });
+    const history = createHistoryMemory({ initialEntries: ['/app/discover'] });
+    service = new ApplicationService();
+    const setup = service.setup({
+      http,
+      analytics: analyticsServiceMock.createAnalyticsServiceSetup(),
+      history,
+      redirectTo: jest.fn(),
+    });
+    setup.register(Symbol(), createApp({ id: 'discover' }));
+    setup.register(
+      Symbol(),
+      createApp({
+        id: 'agent_builder',
+        appRoute: '/app/arc',
+        secondary: { mount: jest.fn() },
+      })
+    );
+    const { secondary, navigateToUrl } = await service.start({
+      http,
+      overlays: overlayServiceMock.createStartContract(),
+      theme: themeServiceMock.createStartContract(),
+      customBranding: customBrandingServiceMock.createStartContract(),
+      analytics: analyticsServiceMock.createAnalyticsServiceStart(),
+    });
+
+    secondary?.open('agent_builder');
+    await navigateToUrl('/s/myspace/app/arc/agents/a1/conversations/c1');
+    expect(history.location.pathname).toBe('/app/discover');
+    await navigateToUrl('/s/myspace/app/arc');
+    expect(history.location.pathname).toBe('/app/arc/agents/a1/conversations/c1');
+    expect(secondary?.canDock()).toBe(true);
+    await secondary?.dock();
+    expect(history.location.pathname).toBe('/app/discover');
+    expect(secondary?.getCurrentAppId()).toBe('agent_builder');
+    await secondary?.promote();
+    expect(history.location.pathname).toBe('/app/arc/agents/a1/conversations/c1');
+  });
+
   it('mounts ARC over memory history with basePath createHref, routes agent_builder nav, promotes, opens beside, and restores from sessionStorage', async () => {
     const http = httpServiceMock.createSetupContract({ basePath: '/abc/s/myspace' });
     const rootHistory = createHistoryMemory({ initialEntries: ['/app/discover'] });

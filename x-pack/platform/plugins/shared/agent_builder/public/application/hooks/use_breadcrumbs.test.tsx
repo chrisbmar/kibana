@@ -10,7 +10,7 @@ import { useBreadcrumb } from './use_breadcrumbs';
 
 const mockSetBreadcrumbs = jest.fn();
 const mockGetUrlForApp = jest.fn((appId: string, { path }: { path?: string } = {}) => {
-  return `/app/${appId}${path ?? ''}`;
+  return `/app/${appId === 'agent_builder' ? 'arc' : appId}${path ?? ''}`;
 });
 
 jest.mock('./use_kibana', () => ({
@@ -45,7 +45,7 @@ describe('useBreadcrumb', () => {
       [
         {
           text: 'Conversations',
-          href: '/app/agent_builder/',
+          href: '/app/arc/',
         },
       ],
       {
@@ -53,7 +53,7 @@ describe('useBreadcrumb', () => {
           value: [
             {
               text: 'Conversations',
-              href: '/app/agent_builder/',
+              href: '/app/arc/',
             },
           ],
           absolute: true,
@@ -62,12 +62,12 @@ describe('useBreadcrumb', () => {
     );
   });
 
-  it('prepends the Agent Builder breadcrumb for nested pages', () => {
+  it('prepends the Arc breadcrumb for nested pages', () => {
     renderHook(() =>
       useBreadcrumb([
         {
           text: 'Agents',
-          path: '/manage/agents',
+          path: '/agents',
         },
       ])
     );
@@ -75,24 +75,24 @@ describe('useBreadcrumb', () => {
     expect(mockSetBreadcrumbs).toHaveBeenCalledWith(
       [
         {
-          text: 'Agent Builder',
-          href: '/app/agent_builder',
+          text: 'Arc',
+          href: '/app/arc',
         },
         {
           text: 'Agents',
-          href: '/app/agent_builder/manage/agents',
+          href: '/app/arc/agents',
         },
       ],
       {
         project: {
           value: [
             {
-              text: 'Agent Builder',
-              href: '/app/agent_builder',
+              text: 'Arc',
+              href: '/app/arc',
             },
             {
               text: 'Agents',
-              href: '/app/agent_builder/manage/agents',
+              href: '/app/arc/agents',
             },
           ],
           absolute: true,
@@ -106,7 +106,7 @@ describe('useBreadcrumb', () => {
       useBreadcrumb([
         {
           text: 'Agents',
-          path: '/manage/agents',
+          path: '/agents',
         },
         {
           text: 'agent-123',
@@ -117,12 +117,12 @@ describe('useBreadcrumb', () => {
     expect(mockSetBreadcrumbs).toHaveBeenCalledWith(
       [
         {
-          text: 'Agent Builder',
-          href: '/app/agent_builder',
+          text: 'Arc',
+          href: '/app/arc',
         },
         {
           text: 'Agents',
-          href: '/app/agent_builder/manage/agents',
+          href: '/app/arc/agents',
         },
         {
           text: 'agent-123',
@@ -133,12 +133,12 @@ describe('useBreadcrumb', () => {
         project: {
           value: [
             {
-              text: 'Agent Builder',
-              href: '/app/agent_builder',
+              text: 'Arc',
+              href: '/app/arc',
             },
             {
               text: 'Agents',
-              href: '/app/agent_builder/manage/agents',
+              href: '/app/arc/agents',
             },
             {
               text: 'agent-123',

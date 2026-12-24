@@ -151,6 +151,7 @@ const createMockSidebarApp = () => {
 
 const createMockCoreSetup = (): CoreSetup<AgentBuilderStartDependencies, AgentBuilderPluginStart> =>
   ({
+    application: { register: jest.fn() },
     analytics: { reportEvent: jest.fn() },
     chrome: {
       sidebar: { registerApp: jest.fn() },
@@ -164,7 +165,7 @@ const createMockCoreStart = (sidebarApp: ReturnType<typeof createMockSidebarApp>
     application: {
       getUrlForApp: jest.fn(
         (appId: string, { path = '' }: { path?: string } = {}) =>
-          `http://localhost:5601/app/${appId}${path}`
+          `http://localhost:5601/app/${appId === 'agent_builder' ? 'arc' : appId}${path}`
       ),
       navigateToApp: jest.fn(),
       capabilities: {
@@ -236,6 +237,20 @@ describe('AgentBuilderPlugin', () => {
             hasLlmConnector: true,
           }),
         }) as unknown as AgentBuilderAccessChecker
+    );
+  });
+
+  it('registers the old Agent Builder URL as a hidden redirect', () => {
+    const core = createMockCoreSetup();
+    const plugin = new AgentBuilderPlugin(createMockInitializerContext());
+    plugin.setup(core, createMockSetupDeps());
+
+    expect(core.application.register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'agent_builder_legacy_redirect',
+        appRoute: '/app/agent_builder',
+        visibleIn: [],
+      })
     );
   });
 
@@ -333,7 +348,7 @@ describe('AgentBuilderPlugin', () => {
       const { context, coreStart } = startAndGetContext();
 
       expect(context.getConversationUrl({ conversationId: 'conv-1', agentId: 'agent-1' })).toBe(
-        'http://localhost:5601/app/agent_builder/agents/agent-1/conversations/conv-1'
+        'http://localhost:5601/app/arc/agents/agent-1/conversations/conv-1'
       );
       expect(coreStart.application.getUrlForApp).toHaveBeenCalledWith('agent_builder', {
         path: '/agents/agent-1/conversations/conv-1',
@@ -351,7 +366,7 @@ describe('AgentBuilderPlugin', () => {
           openDetails: true,
         })
       ).toBe(
-        'http://localhost:5601/app/agent_builder/agents/agent-1/conversations/conv-1?openConversationDetails=true'
+        'http://localhost:5601/app/arc/agents/agent-1/conversations/conv-1?openConversationDetails=true'
       );
     });
 
@@ -366,7 +381,7 @@ describe('AgentBuilderPlugin', () => {
           collapseSidebar: true,
         })
       ).toBe(
-        'http://localhost:5601/app/agent_builder/agents/agent-1/conversations/conv-1?openConversationDetails=true&sidebarCollapsed=true'
+        'http://localhost:5601/app/arc/agents/agent-1/conversations/conv-1?openConversationDetails=true&sidebarCollapsed=true'
       );
       expect(
         context.getConversationUrl({
@@ -375,7 +390,7 @@ describe('AgentBuilderPlugin', () => {
           collapseSidebar: true,
         })
       ).toBe(
-        'http://localhost:5601/app/agent_builder/agents/agent-1/conversations/conv-1?sidebarCollapsed=true'
+        'http://localhost:5601/app/arc/agents/agent-1/conversations/conv-1?sidebarCollapsed=true'
       );
     });
 
