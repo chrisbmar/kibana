@@ -150,6 +150,7 @@ describe('AgentBuilderNavControl', () => {
     const openChat$ = new BehaviorSubject(AIChatExperience.Classic);
     const currentAppId$ = new BehaviorSubject<string | undefined>(AGENTBUILDER_APP_ID);
     const secondaryAppId$ = new BehaviorSubject<string | null>(null);
+    const canDock$ = new BehaviorSubject(true);
 
     mockUseUiPrivileges.mockReturnValue({ show: true } as any);
     mockUseKibana.mockReturnValue({
@@ -167,6 +168,7 @@ describe('AgentBuilderNavControl', () => {
           secondary: {
             getCurrentAppId: () => secondaryAppId$.value,
             currentAppId$: secondaryAppId$,
+            canDock$,
           },
         },
         chrome: {
@@ -195,6 +197,12 @@ describe('AgentBuilderNavControl', () => {
     fireEvent.click(button);
     expect(toggleChat).toHaveBeenCalledTimes(1);
 
+    act(() => canDock$.next(false));
+    expect(screen.getByRole('button', { name: 'Open Agent Builder' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
     act(() => {
       currentAppId$.next('discover');
       secondaryAppId$.next('another_app');
@@ -204,6 +212,13 @@ describe('AgentBuilderNavControl', () => {
       'false'
     );
     act(() => secondaryAppId$.next(AGENTBUILDER_APP_ID));
+    expect(screen.getByRole('button', { name: 'Hide Agent Builder' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Moving from Discover to Agents keeps the same docked chat.
+    act(() => currentAppId$.next(AGENTBUILDER_APP_ID));
     expect(screen.getByRole('button', { name: 'Hide Agent Builder' })).toHaveAttribute(
       'aria-pressed',
       'true'

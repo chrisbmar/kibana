@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/react';
-import { map, Subscription } from 'rxjs';
+import { combineLatest, map, Subscription } from 'rxjs';
 import {
   EuiShowFor,
   EuiToolTip,
@@ -95,11 +95,10 @@ export function AgentBuilderNavControl() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () => application?.secondary?.getCurrentAppId() === AGENTBUILDER_APP_ID
   );
-  const [isInAgentBuilderApp, setIsInAgentBuilderApp] = useState(false);
+  const [isFullViewOpen, setIsFullViewOpen] = useState(false);
   const { isProjectChrome, isRailCollapsed } = useSideNavRailState(chrome);
   const [tooltipVisible, setTooltipVisible] = useState(true);
   const sidebarApp = chrome.sidebar.getApp('agentBuilder');
-  const isFullViewOpen = Boolean(application?.secondary && isInAgentBuilderApp);
   const isAgentOpen = isSidebarOpen || isFullViewOpen;
 
   useEffect(() => {
@@ -125,9 +124,10 @@ export function AgentBuilderNavControl() {
     if (!application?.secondary || !application.currentAppId$) {
       return;
     }
-    const sub = application.currentAppId$.subscribe((appId) => {
-      setIsInAgentBuilderApp(appId === AGENTBUILDER_APP_ID);
-    });
+    const sub = combineLatest([
+      application.currentAppId$,
+      application.secondary.canDock$,
+    ]).subscribe(([appId, canDock]) => setIsFullViewOpen(appId === AGENTBUILDER_APP_ID && canDock));
     return () => sub.unsubscribe();
   }, [application]);
 

@@ -85,6 +85,9 @@ const getRelativeAppPath = (location: Location<unknown>, appRoute: string): stri
   return `${relPath}${location.search}${location.hash}`;
 };
 
+const canMountInPanel = (app: App, path: string): boolean =>
+  Boolean(app.secondary) && app.secondary?.supportsPath?.(path) !== false;
+
 export interface SecondaryControllerDeps {
   availableApps: Map<string, App<any>>;
   basePath: HttpStart['basePath'];
@@ -122,11 +125,11 @@ export function createSecondaryController({
       return null;
     }
     const app = availableApps.get(appId);
-    if (!app?.secondary) {
+    if (!app) {
       return null;
     }
     const path = getRelativeAppPath(location, app.appRoute || `/app/${appId}`);
-    return app.secondary.supportsPath?.(path) === false ? null : appId;
+    return canMountInPanel(app, path) ? appId : null;
   };
 
   const recordPrimaryLocation = (location?: Location<unknown>) => {
@@ -135,21 +138,21 @@ export function createSecondaryController({
     }
     const appId = findAppIdForPathname(location.pathname, availableApps);
     const app = appId ? availableApps.get(appId) : undefined;
-    if (!appId || !app || app.secondary?.mount) {
+    if (!appId || !app) {
       return;
     }
     const appRoute = app.appRoute || `/app/${app.id}`;
-    writeSavedPrimary(lastPrimaryStorageKey, {
-      appId,
-      path: getRelativeAppPath(location, appRoute),
-    });
+    const path = getRelativeAppPath(location, appRoute);
+    if (!canMountInPanel(app, path)) {
+      writeSavedPrimary(lastPrimaryStorageKey, { appId, path });
+    }
   };
 
   const resolveReturnTarget = (): { appId: string; path?: string } | null => {
     const savedPrimary = readSavedPrimary(lastPrimaryStorageKey);
     if (savedPrimary) {
       const savedApp = availableApps.get(savedPrimary.appId);
-      if (savedApp && !savedApp.secondary?.mount) {
+      if (savedApp && !canMountInPanel(savedApp, savedPrimary.path)) {
         return savedPrimary;
       }
     }
@@ -246,9 +249,8 @@ export function createSecondaryController({
     }
 
     const appRoute = app.appRoute || `/app/${app.id}`;
-    // Never mount the same app in both primary and secondary panels.
-    const currentPathname = history?.location?.pathname;
-    if (currentPathname && findAppIdForPathname(currentPathname, availableApps) === appId) {
+    // A primary-only route can coexist with a panel from the same app.
+    if (dockableAppId$.value === appId) {
       close();
       return;
     }
@@ -259,7 +261,12 @@ export function createSecondaryController({
     const targetMode: SecondaryViewMode =
       options?.mode ?? (saved?.appId === appId ? saved.mode : 'sideBySide');
 
-    if (targetMode === 'full' || app.secondary.supportsPath?.(initialPath) === false) {
+    if (!canMountInPanel(app, initialPath)) {
+      void navigateToApp(appId, { path: initialPath });
+      return;
+    }
+
+    if (targetMode === 'full') {
       close();
       void navigateToApp(appId, { path: initialPath });
       return;
@@ -353,16 +360,13 @@ export function createSecondaryController({
     return true;
   };
 
-  const initialPrimaryAppId = history?.location
-    ? findAppIdForPathname(history.location.pathname, availableApps)
-    : undefined;
   const unlistenRootHistory =
     typeof history?.listen === 'function'
       ? history.listen((location) => {
           dockableAppId$.next(getDockableAppId(location));
           recordPrimaryLocation(location);
           const active = session$.value;
-          if (active && findAppIdForPathname(location.pathname, availableApps) === active.appId) {
+          if (active && dockableAppId$.value === active.appId) {
             close();
           }
           recordDockablePrimaryLocation(location);
@@ -371,7 +375,7 @@ export function createSecondaryController({
 
   const saved = readSavedSecondary(storageKey);
   if (saved?.isOpen && saved.mode === 'sideBySide') {
-    if (initialPrimaryAppId === saved.appId) {
+    if (dockableAppId$.value === saved.appId) {
       writeSavedSecondary(storageKey, { ...saved, isOpen: false, mode: 'full' });
     } else {
       open(saved.appId, { path: saved.path, mode: 'sideBySide' });

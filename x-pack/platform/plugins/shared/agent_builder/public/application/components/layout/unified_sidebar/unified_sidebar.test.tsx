@@ -154,17 +154,23 @@ describe('UnifiedSidebar', () => {
       );
     });
 
-    it.each(['Agents', 'Context'])('opens %s full-screen on a regular click', (name) => {
-      renderSidebar('/agents/my-agent/conversations/new');
-      const link = screen.getByRole<HTMLAnchorElement>('link', { name });
-      fireEvent.click(link, { metaKey: true });
-      expect(mockClosePanel).not.toHaveBeenCalled();
-      expect(mockNavigateToUrl).not.toHaveBeenCalled();
+    it.each(['Agents', 'Context'])(
+      'opens %s in the primary view and closes only the popover',
+      async (name) => {
+        renderSidebar('/agents/my-agent/conversations/new');
+        const link = screen.getByRole<HTMLAnchorElement>('link', { name });
+        fireEvent.click(link, { metaKey: true });
+        expect(mockClosePanel).not.toHaveBeenCalled();
+        expect(mockNavigateToUrl).not.toHaveBeenCalled();
 
-      fireEvent.click(link);
-      expect(mockClosePanel).toHaveBeenCalledTimes(1);
-      expect(mockNavigateToUrl).toHaveBeenCalledWith(link.href);
-    });
+        fireEvent.click(link);
+        expect(mockClosePanel).not.toHaveBeenCalled();
+        expect(mockNavigateToUrl).toHaveBeenCalledWith(link.href);
+        await waitFor(() =>
+          expect(screen.queryByRole('dialog', { name: 'Conversations' })).not.toBeInTheDocument()
+        );
+      }
+    );
 
     it('renders for conversation route', () => {
       renderSidebar('/agents/my-agent/conversations/abc-123');

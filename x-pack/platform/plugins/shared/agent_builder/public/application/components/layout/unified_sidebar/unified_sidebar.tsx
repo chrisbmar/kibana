@@ -129,7 +129,9 @@ export const UnifiedSidebar: React.FC = () => {
               overflow-y: auto;
             `}
           >
-            {sidebarView === 'conversation' && <ConversationSidebarView />}
+            {sidebarView === 'conversation' && (
+              <ConversationSidebarView onNavigate={closePopover} />
+            )}
             {sidebarView === 'manage' && <ManageSidebarView pathname={location.pathname} />}
           </div>
         </nav>

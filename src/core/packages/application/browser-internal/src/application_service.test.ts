@@ -1390,7 +1390,7 @@ describe('two-panel secondary app (POC)', () => {
     service?.stop();
   });
 
-  it('keeps unsupported paths out of the panel for links, deep links and explicit opens', async () => {
+  it('keeps the same panel mounted while primary-only routes change in either app', async () => {
     const http = httpServiceMock.createSetupContract({ basePath: '/s/myspace' });
     const history = createHistoryMemory({ initialEntries: ['/app/discover'] });
     const mountPanel = jest.fn<() => void, [AppSecondaryMountParameters]>(() => () => {});
@@ -1441,24 +1441,37 @@ describe('two-panel secondary app (POC)', () => {
       search: '?tab=one',
       hash: '#form',
     });
-    expect(secondary.isOpen()).toBe(false);
+    expect(secondary.isOpen()).toBe(true);
     expect(secondary.canDock()).toBe(false);
     await secondary.dock();
     expect(history.location.pathname).toBe('/app/arc/settings/new');
-    wrapper.unmount();
-
     await navigateToApp('discover');
-    secondary.open('assistant');
     expect(secondary.isOpen()).toBe(true);
     await navigateToApp('assistant', { deepLinkId: 'settings' });
-    expect(secondary.isOpen()).toBe(false);
+    expect(secondary.isOpen()).toBe(true);
     expect(history.location.pathname).toBe('/app/arc/settings');
 
     await navigateToApp('discover');
     secondary.open('assistant', { path: '/settings/edit', mode: 'sideBySide' });
-    expect(secondary.isOpen()).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(history.location.pathname).toBe('/app/arc/settings/edit');
+    expect(secondary.isOpen()).toBe(true);
+    expect(mountPanel).toHaveBeenCalledTimes(1);
+    expect(panelHistory.location.pathname).toBe('/chat/2');
+    await navigateToApp('assistant', { path: '/chat/3' });
+    expect(panelHistory.location.pathname).toBe('/chat/3');
+    expect(history.location.pathname).toBe('/app/arc/settings/edit');
+    wrapper.unmount();
+
+    await secondary.promote();
+    expect(history.location.pathname).toBe('/app/arc/chat/3');
+    expect(secondary.isOpen()).toBe(false);
+    await secondary.dock();
+    expect(history.location.pathname).toBe('/app/arc/settings/edit');
+    expect(secondary.getCurrentAppId()).toBe('assistant');
+    secondary.close();
+    secondary.open('assistant');
+    expect(secondary.getCurrentAppId()).toBe('assistant');
   });
 
   it('preserves the conversation when promoting and docking an app with a custom route', async () => {

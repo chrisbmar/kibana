@@ -108,7 +108,7 @@ const sectionLabelCss = (euiThemeContext: UseEuiTheme) => css`
   padding: ${euiThemeContext.euiTheme.size.xs} ${euiThemeContext.euiTheme.size.s};
 `;
 
-export const ConversationSidebarView: React.FC = () => {
+export const ConversationSidebarView: React.FC<{ onNavigate: () => void }> = ({ onNavigate }) => {
   const { pathname } = useLocation();
   const agentId = getAgentIdFromPath(pathname) ?? agentBuilderDefaultAgentId;
   const conversationId = getConversationIdFromPath(pathname);
@@ -219,10 +219,10 @@ export const ConversationSidebarView: React.FC = () => {
 
   const isActive = (path: string) => pathname === path;
 
-  const { onClick: openFullScreen } = getLinkClickProps<HTMLAnchorElement>({
+  const { onClick: navigateToPrimary } = getLinkClickProps<HTMLAnchorElement>({
     onClick: ({ currentTarget }) => {
       const { href } = currentTarget;
-      application.secondary?.close();
+      onNavigate();
       void application.navigateToUrl(href);
     },
   });
@@ -298,7 +298,7 @@ export const ConversationSidebarView: React.FC = () => {
                   <SidebarNavList
                     items={navItems}
                     isActive={isActive}
-                    onItemClick={openFullScreen}
+                    onItemClick={navigateToPrimary}
                   />
                 </EuiFlexItem>
 
